@@ -4,7 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.SlotAccess;
@@ -53,13 +55,17 @@ public class CigaretteBoxItem extends BundleItem {
 	@Override
 	public InteractionResult use(Level level, Player player, InteractionHand hand) {
 		ItemStack box = player.getItemInHand(hand);
+		if (!(level instanceof ServerLevel)) {
+			BundleContents contents = box.getOrDefault(DataComponents.BUNDLE_CONTENTS, BundleContents.EMPTY);
+			return contents.isEmpty() ? InteractionResult.FAIL : InteractionResult.SUCCESS;
+		}
 		ItemStack one = takeOne(box);
 		if (one.isEmpty()) {
 			return InteractionResult.FAIL;
 		}
 		player.playSound(SoundEvents.BUNDLE_REMOVE_ONE, 0.8f, 1.0f);
 		// Legt sie ins Inventar, bei vollem Inventar wird sie fallen gelassen.
-		player.getInventory().placeItemBackInInventory(one);
+		player.getInventory().placeItemBackInInventory(one, Prediction.SERVER_ONLY);
 		return InteractionResult.SUCCESS;
 	}
 

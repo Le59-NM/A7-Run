@@ -58,9 +58,8 @@ public class CigaretteBoxItem extends BundleItem {
 			return InteractionResult.FAIL;
 		}
 		player.playSound(SoundEvents.BUNDLE_REMOVE_ONE, 0.8f, 1.0f);
-		if (!player.getInventory().add(one)) {
-			player.drop(one, false);
-		}
+		// Legt sie ins Inventar, bei vollem Inventar wird sie fallen gelassen.
+		player.getInventory().placeItemBackInInventory(one);
 		return InteractionResult.SUCCESS;
 	}
 

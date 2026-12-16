@@ -19,6 +19,7 @@ import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.ItemUseAnimation;
 import net.minecraft.world.item.component.BundleContents;
 import net.minecraft.world.item.component.Consumable;
@@ -74,7 +75,7 @@ public class ParliamentMod implements ModInitializer {
 	/** Eine volle Schachtel mit 20 Zigaretten. */
 	public static ItemStack fullBox() {
 		ItemStack box = new ItemStack(PARLIAMENT_SCHACHTEL);
-		box.set(DataComponents.BUNDLE_CONTENTS, new BundleContents(List.of(new ItemStack(PARLIAMENT, CIGARETTES_PER_BOX))));
+		box.set(DataComponents.BUNDLE_CONTENTS, new BundleContents(List.of(new ItemStackTemplate(PARLIAMENT, CIGARETTES_PER_BOX))));
 		return box;
 	}
 

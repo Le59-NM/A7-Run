@@ -1,12 +1,16 @@
 package com.parliamentmod;
 
 import net.minecraft.core.Holder;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -44,8 +48,9 @@ public final class AddictionHandler {
 	public static final float HIT_CHANCE_PER_SECOND = 0.025f;
 	/** Chance, beim Rauchen Krebs zu bekommen (0,1 %). */
 	public static final float CANCER_CHANCE = 0.001f;
-	/** Krebs: alle 30 Sekunden 1 Herz Schaden. */
-	public static final int CANCER_INTERVAL = 30 * SECOND;
+	/** Krebs: einmal pro Minute ein halbes Herz maximale Leben weniger, bis nur noch ein halbes Herz übrig ist. */
+	public static final int CANCER_INTERVAL = MINUTE;
+	public static final Identifier CANCER_MODIFIER = ParliamentMod.id("krebs");
 
 	public static final float ONE_HEART = 2.0f;
 
@@ -55,12 +60,14 @@ public final class AddictionHandler {
 	public static void register() {
 		ServerTickEvents.END_SERVER_TICK.register(AddictionHandler::tick);
 
-		// Krebs endet mit dem Tod, die Sucht bleibt.
+		// Krebs endet mit dem Tod (die maximalen Leben kommen zurück), die Sucht bleibt.
 		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
 			AddictionState state = newPlayer.getAttached(STATE);
 			if (!alive && state != null && state.cancer()) {
-				newPlayer.setAttached(STATE, new AddictionState(state.stage(), state.ticks(), state.hits(), false));
+				newPlayer.setAttached(STATE, new AddictionState(state.stage(), state.ticks(), state.hits(), false, 0));
+				newPlayer.removeEffect(ParliamentMod.KREBS);
 			}
+			applyCancerLoss(newPlayer, alive && state != null ? state.cancerLoss() : 0);
 		});
 	}
 
@@ -73,7 +80,8 @@ public final class AddictionHandler {
 			cancer = true;
 		}
 
-		player.setAttached(STATE, new AddictionState(1, 0, 0, cancer));
+		int cancerLoss = old != null ? old.cancerLoss() : 0;
+		player.setAttached(STATE, new AddictionState(1, 0, 0, cancer, cancerLoss));
 
 		// Raucher sofort auf Stufe 1 (10 Minuten) setzen.
 		player.removeEffect(ParliamentMod.RAUCHER);
@@ -104,6 +112,7 @@ public final class AddictionHandler {
 		int stage = state.stage();
 		int ticks = state.ticks() + 1;
 		int hits = state.hits();
+		int cancerLoss = state.cancerLoss();
 
 		// Stufenwechsel
 		if (stage == 1 && ticks >= STAGE_1_TICKS) {
@@ -154,14 +163,45 @@ public final class AddictionHandler {
 
 			if (state.cancer()) {
 				showEffect(player, ParliamentMod.KREBS, MobEffectInstance.INFINITE_DURATION, 0);
+				// Modifikator auch nach dem Einloggen wieder setzen.
+				applyCancerLoss(player, cancerLoss);
 			}
 		}
 
+		// Krebs tötet nicht selbst: er senkt nur die maximalen Leben bis auf ein halbes Herz.
 		if (state.cancer() && player.tickCount % CANCER_INTERVAL == 0) {
-			player.hurtServer(level, player.damageSources().magic(), ONE_HEART);
+			int maxLoss = (int) Math.ceil(baseMaxHealth(player)) - 1;
+			if (cancerLoss < maxLoss) {
+				cancerLoss++;
+				applyCancerLoss(player, cancerLoss);
+			}
 		}
 
-		return new AddictionState(stage, ticks, hits, state.cancer());
+		return new AddictionState(stage, ticks, hits, state.cancer(), cancerLoss);
+	}
+
+	private static double baseMaxHealth(ServerPlayer player) {
+		AttributeInstance maxHealth = player.getAttribute(Attributes.MAX_HEALTH);
+		return maxHealth == null ? 20.0 : maxHealth.getBaseValue();
+	}
+
+	/** Setzt den Krebs-Abzug auf die maximalen Leben (1 = halbes Herz). */
+	private static void applyCancerLoss(ServerPlayer player, int loss) {
+		AttributeInstance maxHealth = player.getAttribute(Attributes.MAX_HEALTH);
+		if (maxHealth == null) {
+			return;
+		}
+		if (loss <= 0) {
+			maxHealth.removeModifier(CANCER_MODIFIER);
+			return;
+		}
+		AttributeModifier current = maxHealth.getModifier(CANCER_MODIFIER);
+		if (current == null || current.amount() != -loss) {
+			maxHealth.addOrUpdateTransientModifier(new AttributeModifier(CANCER_MODIFIER, -loss, AttributeModifier.Operation.ADD_VALUE));
+		}
+		if (player.getHealth() > player.getMaxHealth()) {
+			player.setHealth(player.getMaxHealth());
+		}
 	}
 
 	/** Zeigt den Effekt an, falls er fehlt (z.B. nach Milch) oder die Stufe nicht stimmt. */

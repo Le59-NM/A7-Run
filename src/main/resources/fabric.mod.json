@@ -1,0 +1,20 @@
+{
+	"schemaVersion": 1,
+	"id": "parliament",
+	"version": "${version}",
+	"name": "Parliament",
+	"description": "Parliament-Zigaretten und -Schachteln. Rauchen macht süchtig (Effekt Raucher) und kann Krebs verursachen.",
+	"authors": ["Kevin"],
+	"license": "All-Rights-Reserved",
+	"icon": "assets/parliament/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["com.parliamentmod.ParliamentMod"]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

@@ -28,10 +28,9 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
  * Der Zustand wird am Spieler gespeichert, deshalb hilft Milch nicht.
  */
 public final class AddictionHandler {
-	public static final AttachmentType<AddictionState> STATE = AttachmentRegistry.<AddictionState>builder()
-			.persistent(AddictionState.CODEC)
-			.copyOnDeath()
-			.buildAndRegister(ParliamentMod.id("addiction"));
+	public static final AttachmentType<AddictionState> STATE = AttachmentRegistry.create(
+			ParliamentMod.id("addiction"),
+			builder -> builder.persistent(AddictionState.CODEC).copyOnDeath());
 
 	public static final int SECOND = 20;
 	public static final int MINUTE = 60 * SECOND;
